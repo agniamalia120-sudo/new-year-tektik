@@ -256,13 +256,19 @@ function noise(d, v, f, t = 0, tipe = 'lowpass') {
   n.buffer = desis; q.type = tipe; q.frequency.value = f; g.gain.setValueAtTime(v, w); g.gain.exponentialRampToValueAtTime(0.001, w + d);
   n.connect(q); q.connect(g); g.connect(keluar); n.start(w, Math.random()); n.stop(w + d);
 }
-const nada = seq => seq.forEach((f, i) => tone(f, 0.25, 0.14, 'triangle', i * 0.09));
+let kaki = 0;
+// bunyi 8-bit: gelombang kotak pendek dengan nada meloncat
+const blip = (seq, j = 0.07, v = 0.09) => seq.forEach((f, i) => tone(f, j * 1.1, v, 'square', i * j));
 const sfx = {
-  klik: () => tone(700, 0.07, 0.15, 'square', 0, 1100), buka: () => nada([523, 784]), beres: () => { nada([523, 659, 784, 1047]); sfx.luncur(); },
-  luncur: () => { tone(300, 0.6, 0.07, 'sine', 0, 1600); noise(0.6, 0.12, 2500, 0, 'highpass'); },
-  cetas: () => { noise(0.9, 0.7, 500); tone(120, 0.4, 0.35, 'sine', 0, 40); for (let i = 0; i < 9; i++) noise(0.04, 0.25, 3500, 0.15 + Math.random() * 0.7, 'highpass'); },
-  hitung: n => tone(n === 1 ? 1320 : 660, n === 1 ? 0.8 : 0.18, 0.25, 'square'), tabrak: () => { noise(0.5, 0.8, 900); tone(220, 0.5, 0.3, 'sawtooth', 0, 60); },
-  kado: () => nada([659, 784, 988, 1319, 1568]), langkah: v => noise(0.06, v, 700)
+  klik: () => blip([988, 1319], 0.045),
+  buka: () => blip([392, 523, 659, 784], 0.06),
+  beres: () => { blip([523, 659, 784, 1047, 784, 1047, 1319], 0.08, 0.11); sfx.luncur(); },
+  luncur: () => tone(180, 0.55, 0.06, 'square', 0, 1800),
+  cetas: () => { noise(0.35, 0.55, 1200); tone(400, 0.3, 0.12, 'square', 0, 40); blip([1568, 2093, 1760, 2637], 0.05, 0.04); },
+  hitung: n => n === 1 ? blip([784, 1047, 1319, 1568, 2093], 0.1, 0.16) : tone(880, 0.12, 0.18, 'square'),
+  tabrak: () => { blip([392, 330, 262, 196, 131], 0.09, 0.14); noise(0.25, 0.5, 900); },
+  kado: () => blip([523, 659, 784, 1047, 1319, 1568, 2093], 0.09, 0.11),
+  langkah: v => { kaki ^= 1; tone(kaki ? 240 : 200, 0.08, v * 1.2, 'sine', 0, 90); noise(0.05, v * 1.4, 900); }
 };
 function mulaiSuara() {
   if (ac) return; const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
@@ -270,6 +276,18 @@ function mulaiSuara() {
   desis = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = desis.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const n = ac.createBufferSource(), q = ac.createBiquadFilter(); mobil = ac.createGain(); mobil.gain.value = 0;
   n.buffer = desis; n.loop = true; q.type = 'lowpass'; q.frequency.value = 220; n.connect(q); q.connect(mobil); mobil.connect(keluar); n.start();
+  // chiptune buatan sendiri: melodi, arpeggio, bass, dan drum
+  const lead = [784,0,784,988,1175,0,988,0, 880,784,880,0,659,0,0,0, 698,0,880,1047,988,0,880,784, 587,0,740,880,784,0,0,0,
+                1047,988,1047,0,1319,0,1175,0, 988,0,784,988,880,0,659,0, 698,784,880,1047,1175,0,1047,880, 988,0,1175,0,1568,0,0,0];
+  const akor = [[262,330,392], [220,262,330], [175,220,262], [196,247,294]];
+  setInterval(() => {
+    const i = not++ % 64, c = akor[(i >> 3) % 4], b = i % 8;
+    if (lead[i]) tone(lead[i], 0.14, 0.05, 'square');
+    tone(c[b % 3] * 2, 0.07, 0.018, 'square');
+    if (b % 2 === 0) tone(c[0] / (b % 4 ? 1 : 2), 0.13, 0.13, 'triangle');
+    if (b === 0 || b === 4) tone(160, 0.09, 0.22, 'square', 0, 40);
+    if (b === 2 || b === 6) noise(0.08, 0.14, 2500, 0, 'highpass');
+  }, 150);
   let l = 0; setInterval(() => {
     const dekat = Math.min(...crowd.map(c => c.g.position.distanceTo(hero.position)));
     if (dekat < 14 && fase === 'misi') sfx.langkah(0.18 * (1 - dekat / 14) * (++l % 2 ? 1 : 0.7));
@@ -373,6 +391,7 @@ function choose(h) {
   hero = h; mate = h === guy ? girl : guy; side = h === guy ? 1 : -1;
   hero.position.set(-0.95 * side, 0, 5);
   $('pick').style.display = 'none'; started = intro = true; air = 30;
+  tone(1400, 1.55, 0.14, 'sine', 0, 220); noise(1.55, 0.18, 1100); // suara meluncur turun
 }
 function portrait(gs, bg, jauh = 5, y = 2.7) {
   const s = new THREE.Scene(); s.background = new THREE.Color(bg);
@@ -440,7 +459,7 @@ function loop(now) {
   collide(pos, 0, 0); collide(pos, ox, oz);
   if (started) {
     vy -= 24 * dt; air += vy * dt;
-    if (air <= 0) { air = 0; vy = vy < -12 ? -vy * 0.22 : 0; if (intro && !vy) { intro = false; document.body.classList.add('play'); banner('Cari tempat petasan'); } }
+    if (air <= 0) { if (vy < -3) { const k = Math.min(1, -vy / 30); tone(170, 0.22, 0.5 * k, 'sine', 0, 55); noise(0.12, 0.6 * k, 700); } air = 0; vy = vy < -12 ? -vy * 0.22 : 0; if (intro && !vy) { intro = false; document.body.classList.add('play'); banner('Cari tempat petasan'); } }
   }
   pos.y = air; mate.position.set(pos.x + ox, air, pos.z + oz); mate.rotation.y = hy;
   [hero, mate].forEach(p => { swing(p, sw); p.arms.forEach((arm, i) => arm.rotation.z = (i ? 1 : -1) * 0.22); });
